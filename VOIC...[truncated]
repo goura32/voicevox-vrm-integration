@@ -2,70 +2,111 @@
 
 VOICEVOX Engine v0.25.2 の API リファレンス。
 
-## エンジン基本情報
+## エンジン構成
 
-- **エンジン名**: VOICEVOX Engine
+- **エンジン**: VOICEVOX Engine
 - **バージョン**: 0.25.2
-- **コアバージョン**: 0.16.0
-- **ブランド**: VOICEVOX
+- **コア**: 0.16.0
+- **ポート**: 50021（例 http://server.local:50021）
 - **API ドキュメント**: `http://server.local:50021/docs`
 - **OpenAPI specs**: `http://server.local:50021/openapi.json`
 
-## API エンドポイント
+## API エンドポイント一覧（39 エンドポイント）
 
-### GET /speakers
+### エンジン基本情報
 
-全スピーカーの一覧を取得。
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| GET | `/version` | エンジンバージョン | JSON |
+| GET | `/core_versions` | コアバージョン一覧 | JSON |
+| GET | `/speakers` | スピーカー一覧（43名） | JSON |
+| GET | `/engine_manifest` | エンジンマニフェスト | JSON |
+| GET | `/setting` | 設定情報 | JSON |
+| GET | `/` | ポータルページ | HTML |
 
-```bash
-curl http://localhost:50021/speakers
+### AudioQuery 関連
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/audio_query` | テキスト→AudioQuery | JSON |
+| POST | `/audio_query_from_preset` | プリセット→AudioQuery | JSON |
+| POST | `/accent_phrases` | テキスト→アクセント句 | JSON |
+| POST | `/mora_data` | モーラデータ取得 | JSON |
+| POST | `/mora_length` | モーラ音高設定 | JSON |
+| POST | `/mora_pitch` | モーラ音高取得 | JSON |
+
+### 音声合成関連
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/synthesis` | テキスト→音声合成 | audio/wav |
+| POST | `/cancellable_synthesis` | キャンセル可能合成 | audio/wav |
+| POST | `/multi_synthesis` | 複数テキスト→音声合成 | 複数 audio/wav |
+| POST | `/synthesis_morphing` | モーフィング合成 | audio/wav |
+| POST | `/connect_waves` | 複数 WAV結合 | audio/wav |
+| POST | `/initialize_speaker` | スピーカー初期化 | 204 No Content |
+| GET | `/is_initialized_speaker` | 初期化状態確認 | bool |
+
+### 歌声・フレーム関連
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/singer_info` | 歌手情報 | JSON |
+| POST | `/singers` | 歌手一覧 | JSON |
+| POST | `/sing_frame_audio_query` | 歌声用 AudioQuery | JSON |
+| POST | `/sing_frame_f0` | フレーム F0 | JSON |
+| POST | `/sing_frame_volume` | フレーム音量 | JSON |
+| POST | `/frame_synthesis` | フレーム合成 | audio/wav |
+
+### スピーカー情報
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/speaker_info` | スピーカー情報 | JSON |
+
+### ユーザー辞書関連
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/user_dict` | ユーザー辞書一覧 | JSON |
+| POST | `/user_dict_word` | ユーザー辞書単語追加 | JSON |
+| POST | `/user_dict_word/{word_uuid}` | ユーザー辞書単語削除 | 204 No Content |
+| POST | `/import_user_dict` | ユーザー辞書インポート | 204 No Content |
+
+### プリセット管理
+
+| メソッド | エンドポイント | 説明 | レスポンス |
+|------|------|------|------|
+| POST | `/delete_preset` | プリセット削除 | 204 No Content |
+| POST | `/add_preset` | プリセット追加 | JSON |
+| POST | `/presets` | プリセット一覧 | JSON |
+| POST | `/update_preset` | プリセット更新 | JSON |
+| POST | `/validate_kana` | カナ検証 | bool |
+
+## システム構成
+
+```
+┌───────┐   ┌──────────────┐   ┌──────────────┐
+│ JCBA  │   │ VOICEVOX     │   │ VRM Browser   │
+│ FM    │──▶│ ENGINE       │──▶│ Three.js      │
+│ API   │   │ :50021       │   │ Viewer        │
+└───────┘   └──────────────┘   └──────────────┘
+      │                        ▲
+      │  要約テキスト          │ 音声 + リップシンク
+      ▼                        │
+┌───────┐   ┌──────────────┐  │
+│ AI    │   │ Audio        │  │
+│ Summarizer││ Player       │  │
+│ (WebLLM)│  │ (Web Audio)  │  │
+└───────┘   └──────────────┘  │
+                              │
+                    ┌─────────▼────────┐
+                    │ LipSync Engine   │
+                    │ (音量→BlendShape) │
+                    └──────────────────┘
 ```
 
-**戻り値**: speaker 配列（UUID ベース）
-
-```json
-[
-  {
-    "name": "四国めたん",
-    "speaker_uuid": "7ffcb7ce-00ec-4bdc-82cd-45a8889e43ff",
-    "styles": [
-      {"id": 0, "name": "話す", "type": "talk"},
-      {"id": 1, "name": "怒る", "type": "talk"},
-      {"id": 2, "name": "ささやく", "type": "talk"},
-      {"id": 3, "name": "叫ぶ", "type": "talk"},
-      {"id": 4, "name": "笑う", "type": "talk"},
-      {"id": 5, "name": "歌う", "type": "talk"}
-    ],
-    "version": "0.16.0"
-  },
-  {
-    "name": "ずんだもん",
-    "speaker_uuid": "388f246b-8c41-4ac1-8e2d-5d79f3ff56d9",
-    "styles": [...],
-    "version": "0.16.0"
-  },
-  ...
-]
-```
-
-**speaker_info** との対応: speaker_id=0（四国めたん）、speaker_id=3（ずんだもん）など。
-
-### POST /audio_query
-
-テキストから AudioQuery を生成します。
-
-```bash
-curl -s -X POST \
-  "http://localhost:50021/audio_query?speaker=3" \
-  -H "Content-Type: application/json" \
-  --data '"こんにちは世界"'
-```
-
-**パラメータ**:
-- `text`: 音声化にしたいテキスト
-- `speaker`: スピーカー ID
-
-**戻り値**: AudioQuery JSON
+## AudioQuery の構造
 
 ```json
 {
@@ -73,23 +114,23 @@ curl -s -X POST \
     {
       "moras": [
         {
-          "text": "コ",
+          "text": "コン",
           "consonant": "k",
-          "consonant_length": 0.091,
+          "consonant_length": 0.0913,
           "vowel": "o",
-          "vowel_length": 0.146,
-          "pitch": 5.682
+          "vowel_length": 0.1464,
+          "pitch": 5.6955
         },
         {
           "text": "ン",
           "consonant": null,
           "consonant_length": null,
           "vowel": "N",
-          "vowel_length": 0.071,
-          "pitch": 5.805
+          "vowel_length": 0.0711,
+          "pitch": 5.8854
         }
       ],
-      "accent": 1,
+      "accent": 6,
       "pause_mora": null,
       "is_interrogative": false
     }
@@ -108,38 +149,11 @@ curl -s -X POST \
 }
 ```
 
-### POST /initialize_speaker
+## フロー
 
-指定した話者の音声モデルを初期化。
-
-```bash
-curl -s -X POST \
-  "http://localhost:50021/initialize_speaker?speaker=3" \
-  -H "Content-Type: application/json"
 ```
-
-**戻り値**: 204 No Content
-
-**注意点**: このエンドポイントを呼び出して初めて `/synthesis` が動作する。
-
-### POST /synthesis
-
-AudioQuery から音声合成。
-
-```bash
-curl -s -X POST \
-  "http://localhost:50021/synthesis?speaker=3" \
-  -H "Content-Type: application/json" \
-  -d @audio_query.json
-```
-
-**戻り値**: `audio/wav`（24kHz モノラル）
-
-### GET /is_initialized_speaker
-
-話者が初期化済みか確認。
-
-```bash
-curl -s "http://localhost:50021/is_initialized_speaker?speaker=3"
-# true
+POST /speakers → スピーカー一覧取得（speaker_uuid と style_id 対応）
+POST /initialize_speaker → 音声モデル初期化
+POST /audio_query → テキスト→AudioQuery
+POST /synthesis → AudioQuery → audio/wav
 ```
