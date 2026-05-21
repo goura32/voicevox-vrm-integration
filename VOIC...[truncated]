@@ -1,0 +1,145 @@
+# VOICEVOX ENGINE API 仕様
+
+VOICEVOX Engine v0.25.2 の API リファレンス。
+
+## エンジン基本情報
+
+- **エンジン名**: VOICEVOX Engine
+- **バージョン**: 0.25.2
+- **コアバージョン**: 0.16.0
+- **ブランド**: VOICEVOX
+- **API ドキュメント**: `http://server.local:50021/docs`
+- **OpenAPI specs**: `http://server.local:50021/openapi.json`
+
+## API エンドポイント
+
+### GET /speakers
+
+全スピーカーの一覧を取得。
+
+```bash
+curl http://localhost:50021/speakers
+```
+
+**戻り値**: speaker 配列（UUID ベース）
+
+```json
+[
+  {
+    "name": "四国めたん",
+    "speaker_uuid": "7ffcb7ce-00ec-4bdc-82cd-45a8889e43ff",
+    "styles": [
+      {"id": 0, "name": "話す", "type": "talk"},
+      {"id": 1, "name": "怒る", "type": "talk"},
+      {"id": 2, "name": "ささやく", "type": "talk"},
+      {"id": 3, "name": "叫ぶ", "type": "talk"},
+      {"id": 4, "name": "笑う", "type": "talk"},
+      {"id": 5, "name": "歌う", "type": "talk"}
+    ],
+    "version": "0.16.0"
+  },
+  {
+    "name": "ずんだもん",
+    "speaker_uuid": "388f246b-8c41-4ac1-8e2d-5d79f3ff56d9",
+    "styles": [...],
+    "version": "0.16.0"
+  },
+  ...
+]
+```
+
+**speaker_info** との対応: speaker_id=0（四国めたん）、speaker_id=3（ずんだもん）など。
+
+### POST /audio_query
+
+テキストから AudioQuery を生成します。
+
+```bash
+curl -s -X POST \
+  "http://localhost:50021/audio_query?speaker=3" \
+  -H "Content-Type: application/json" \
+  --data '"こんにちは世界"'
+```
+
+**パラメータ**:
+- `text`: 音声化にしたいテキスト
+- `speaker`: スピーカー ID
+
+**戻り値**: AudioQuery JSON
+
+```json
+{
+  "accent_phrases": [
+    {
+      "moras": [
+        {
+          "text": "コ",
+          "consonant": "k",
+          "consonant_length": 0.091,
+          "vowel": "o",
+          "vowel_length": 0.146,
+          "pitch": 5.682
+        },
+        {
+          "text": "ン",
+          "consonant": null,
+          "consonant_length": null,
+          "vowel": "N",
+          "vowel_length": 0.071,
+          "pitch": 5.805
+        }
+      ],
+      "accent": 1,
+      "pause_mora": null,
+      "is_interrogative": false
+    }
+  ],
+  "speedScale": 1.0,
+  "pitchScale": 0.0,
+  "intonationScale": 1.0,
+  "volumeScale": 1.0,
+  "prePhonemeLength": 0.1,
+  "postPhonemeLength": 0.1,
+  "pauseLength": null,
+  "pauseLengthScale": 1.0,
+  "outputSamplingRate": 24000,
+  "outputStereo": false,
+  "kana": "コンニチワセカイ"
+}
+```
+
+### POST /initialize_speaker
+
+指定した話者の音声モデルを初期化。
+
+```bash
+curl -s -X POST \
+  "http://localhost:50021/initialize_speaker?speaker=3" \
+  -H "Content-Type: application/json"
+```
+
+**戻り値**: 204 No Content
+
+**注意点**: このエンドポイントを呼び出して初めて `/synthesis` が動作する。
+
+### POST /synthesis
+
+AudioQuery から音声合成。
+
+```bash
+curl -s -X POST \
+  "http://localhost:50021/synthesis?speaker=3" \
+  -H "Content-Type: application/json" \
+  -d @audio_query.json
+```
+
+**戻り値**: `audio/wav`（24kHz モノラル）
+
+### GET /is_initialized_speaker
+
+話者が初期化済みか確認。
+
+```bash
+curl -s "http://localhost:50021/is_initialized_speaker?speaker=3"
+# true
+```
